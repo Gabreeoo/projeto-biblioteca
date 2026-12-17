@@ -18,6 +18,19 @@ import { ConfirmDeleteModal } from "../components/ConfirmDeleteModal";
 import { LoginModal } from "../components/LoginModal";
 import { RegisterModal } from "../components/RegisterModal";
 
+const THEME_STORAGE_KEY = "biblioteca_theme";
+
+function getInitialDarkMode() {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "dark") return true;
+    if (saved === "light") return false;
+  } catch {
+    // Ignore storage access errors
+  }
+  return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+}
+
 export function LibraryView() {
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +46,17 @@ export function LibraryView() {
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [registerSuccess, setRegisterSuccess] = useState("");
+  const [isDarkMode, setIsDarkMode] = useState(getInitialDarkMode);
+
+  useEffect(() => {
+    const theme = isDarkMode ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [isDarkMode]);
 
   const loadInitialBooks = useCallback(async () => {
     try {
@@ -202,6 +226,22 @@ export function LibraryView() {
           </div>
 
           <div className="header-actions">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDarkMode}
+              aria-label="Modo noturno"
+              title={
+                isDarkMode ? "Desativar modo noturno" : "Ativar modo noturno"
+              }
+              className={`theme-toggle${isDarkMode ? " is-on" : ""}`}
+              onClick={() => setIsDarkMode((prev) => !prev)}
+            >
+              <span className="theme-toggle-track" aria-hidden="true">
+                <span className="theme-toggle-thumb" />
+              </span>
+              <span aria-hidden="true">{isDarkMode ? "🌙" : "☀️"}</span>
+            </button>
             {currentUser ? (
               <>
                 <span className="user-badge">Olá, {currentUser.nome}</span>
@@ -318,15 +358,15 @@ export function LibraryView() {
           </div>
         ) : !currentUser ? (
           <div className="empty-state">
-            <p className="empty-icon" aria-hidden="true">
-              🔒
-            </p>
             <h2>Entre na sua conta para ver seus livros</h2>
             <p>
               Cada leitor possui sua própria estante pessoal. Faça login ou crie
               uma conta para começar.
             </p>
-            <div className="header-actions" style={{ justifyContent: "center" }}>
+            <div
+              className="header-actions"
+              style={{ justifyContent: "center" }}
+            >
               <button
                 type="button"
                 className="btn btn-secondary"

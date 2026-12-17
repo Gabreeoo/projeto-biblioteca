@@ -38,6 +38,8 @@ const mockBooks = [
 describe('LibraryView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
     usersApi.refreshSession.mockResolvedValue({
       user: mockUser,
       accessToken: 'token-123',
@@ -183,5 +185,34 @@ describe('LibraryView', () => {
     });
 
     expect(await screen.findByRole('heading', { name: 'Dom Casmurro' })).toBeInTheDocument();
+  });
+
+  it('alterna o modo noturno com o botão on/off e persiste no localStorage', async () => {
+    const user = userEvent.setup();
+    booksApi.getBooks.mockResolvedValueOnce([]);
+    render(<LibraryView />);
+
+    const toggle = await screen.findByRole('switch', { name: 'Modo noturno' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(toggle).toHaveAttribute('title', 'Ativar modo noturno');
+    expect(toggle).toHaveTextContent('☀️');
+    expect(toggle).not.toHaveClass('is-on');
+    expect(document.documentElement.dataset.theme).toBe('light');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(toggle).toHaveAttribute('title', 'Desativar modo noturno');
+    expect(toggle).toHaveTextContent('🌙');
+    expect(toggle).toHaveClass('is-on');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('biblioteca_theme')).toBe('dark');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(toggle).toHaveAttribute('title', 'Ativar modo noturno');
+    expect(toggle).toHaveTextContent('☀️');
+    expect(toggle).not.toHaveClass('is-on');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('biblioteca_theme')).toBe('light');
   });
 });
