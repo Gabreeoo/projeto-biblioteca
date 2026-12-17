@@ -194,18 +194,24 @@ describe('LibraryView', () => {
 
     const toggle = await screen.findByRole('switch', { name: 'Modo noturno' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(toggle).toHaveTextContent('OFF');
+    expect(toggle).toHaveAttribute('title', 'Ativar modo noturno');
+    expect(toggle).toHaveTextContent('☀️');
+    expect(toggle).not.toHaveClass('is-on');
     expect(document.documentElement.dataset.theme).toBe('light');
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect(toggle).toHaveTextContent('ON');
+    expect(toggle).toHaveAttribute('title', 'Desativar modo noturno');
+    expect(toggle).toHaveTextContent('🌙');
+    expect(toggle).toHaveClass('is-on');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(window.localStorage.getItem('biblioteca_theme')).toBe('dark');
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(toggle).toHaveTextContent('OFF');
+    expect(toggle).toHaveAttribute('title', 'Ativar modo noturno');
+    expect(toggle).toHaveTextContent('☀️');
+    expect(toggle).not.toHaveClass('is-on');
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(window.localStorage.getItem('biblioteca_theme')).toBe('light');
   });
