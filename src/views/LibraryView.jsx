@@ -17,6 +17,7 @@ import { BookDetailModal } from "../components/BookDetailModal";
 import { ConfirmDeleteModal } from "../components/ConfirmDeleteModal";
 import { LoginModal } from "../components/LoginModal";
 import { RegisterModal } from "../components/RegisterModal";
+import { ProfileView } from "./ProfileView";
 
 const THEME_STORAGE_KEY = "biblioteca_theme";
 
@@ -47,6 +48,7 @@ export function LibraryView() {
   const [currentUser, setCurrentUser] = useState(null);
   const [registerSuccess, setRegisterSuccess] = useState("");
   const [isDarkMode, setIsDarkMode] = useState(getInitialDarkMode);
+  const [activePage, setActivePage] = useState("library");
 
   useEffect(() => {
     const theme = isDarkMode ? "dark" : "light";
@@ -212,6 +214,7 @@ export function LibraryView() {
     setEditingBook(null);
     setRegisterSuccess("");
     setError("");
+    setActivePage("library");
   };
 
   return (
@@ -247,18 +250,35 @@ export function LibraryView() {
                 <span className="user-badge">Olá, {currentUser.nome}</span>
                 <button
                   type="button"
+                  className={
+                    activePage === "profile"
+                      ? "btn btn-primary"
+                      : "btn btn-secondary"
+                  }
+                  onClick={() =>
+                    setActivePage((prev) =>
+                      prev === "profile" ? "library" : "profile",
+                    )
+                  }
+                >
+                  {activePage === "profile" ? "Minha Estante" : "Meu Perfil"}
+                </button>
+                <button
+                  type="button"
                   className="btn btn-secondary"
                   onClick={handleLogout}
                 >
                   Sair
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleOpenCreate}
-                >
-                  + Adicionar Livro
-                </button>
+                {activePage === "library" && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleOpenCreate}
+                  >
+                    + Adicionar Livro
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -283,7 +303,15 @@ export function LibraryView() {
       </header>
 
       <main className="main-content">
-        <section className="toolbar" aria-label="Filtros e estatísticas">
+        {currentUser && activePage === "profile" ? (
+          <ProfileView
+            currentUser={currentUser}
+            books={books}
+            onBackToLibrary={() => setActivePage("library")}
+          />
+        ) : (
+          <>
+            <section className="toolbar" aria-label="Filtros e estatísticas">
           <div className="stats-pills">
             <div className="stat-pill">
               <strong>{books.length}</strong>
@@ -420,6 +448,8 @@ export function LibraryView() {
               />
             ))}
           </section>
+        )}
+          </>
         )}
       </main>
 

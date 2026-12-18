@@ -121,6 +121,34 @@ export async function initDatabase() {
     )
   `);
 
+  await run(`
+    CREATE TABLE IF NOT EXISTS amizades (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id INTEGER NOT NULL,
+      amigo_id INTEGER NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(usuario_id, amigo_id),
+      CHECK (usuario_id != amigo_id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      FOREIGN KEY (amigo_id) REFERENCES usuarios(id) ON DELETE CASCADE
+    )
+  `);
+
+  await run(`
+    CREATE TABLE IF NOT EXISTS resenhas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id INTEGER NOT NULL,
+      livro_id INTEGER NOT NULL,
+      titulo TEXT NOT NULL DEFAULT '',
+      conteudo TEXT NOT NULL,
+      nota INTEGER NOT NULL DEFAULT 5 CHECK (nota >= 1 AND nota <= 5),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      FOREIGN KEY (livro_id) REFERENCES livros(id) ON DELETE CASCADE
+    )
+  `);
+
   const row = await get("SELECT COUNT(*) AS total FROM livros");
   if (row && row.total === 0) {
     for (const book of SEED_BOOKS) {
