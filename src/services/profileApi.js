@@ -9,6 +9,10 @@ export function getProfile() {
   return authorizedRequest(`${USERS_API_URL}/perfil`);
 }
 
+export function getFeedReviews() {
+  return authorizedRequest(`${REVIEWS_API_URL}/feed`);
+}
+
 export function addFriend(email) {
   return authorizedRequest(`${USERS_API_URL}/amigos`, {
     method: "POST",
@@ -18,6 +22,21 @@ export function addFriend(email) {
 
 export function removeFriend(amigoId) {
   return authorizedRequest(`${USERS_API_URL}/amigos/${amigoId}`, {
+    method: "DELETE",
+  });
+}
+
+export function acceptFriendRequest(solicitacaoId) {
+  return authorizedRequest(
+    `${USERS_API_URL}/solicitacoes/${solicitacaoId}/aceitar`,
+    {
+      method: "POST",
+    },
+  );
+}
+
+export function declineFriendRequest(solicitacaoId) {
+  return authorizedRequest(`${USERS_API_URL}/solicitacoes/${solicitacaoId}`, {
     method: "DELETE",
   });
 }

@@ -1,5 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
-import { getProfile, addFriend, removeFriend } from "../services/profileApi";
+import {
+  getProfile,
+  addFriend,
+  removeFriend,
+  acceptFriendRequest,
+  declineFriendRequest,
+} from "../services/profileApi";
 import { StarRating } from "../components/StarRating";
 
 function getInitials(name = "") {
@@ -68,6 +74,8 @@ export function ProfileView({ currentUser, books = [], onBackToLibrary }) {
 
   const user = profile?.usuario || currentUser;
   const friends = profile?.amigos || [];
+  const incomingRequests = profile?.solicitacoesRecebidas || [];
+  const sentRequests = profile?.solicitacoesEnviadas || [];
   const friendsCount = profile?.amigosCount ?? friends.length;
 
   const handleAddFriend = async (e) => {
@@ -79,23 +87,101 @@ export function ProfileView({ currentUser, books = [], onBackToLibrary }) {
     setFriendFeedback({ type: "", text: "" });
     try {
       const result = await addFriend(email);
+      if (result.autoAccepted && result.amigo) {
+        setProfile((prev) => ({
+          ...prev,
+          amigos: [result.amigo, ...(prev?.amigos || [])],
+          amigosCount: result.amigosCount,
+          solicitacoesRecebidas: (prev?.solicitacoesRecebidas || []).filter(
+            (s) => s.remetente_id !== result.amigo.id,
+          ),
+        }));
+        setFriendFeedback({
+          type: "success",
+          text: `Você e ${result.amigo.nome} agora são amigos!`,
+        });
+      } else if (result.solicitacao) {
+        setProfile((prev) => ({
+          ...prev,
+          solicitacoesEnviadas: [
+            result.solicitacao,
+            ...(prev?.solicitacoesEnviadas || []),
+          ],
+        }));
+        setFriendFeedback({
+          type: "success",
+          text: `Solicitação de amizade enviada para ${result.solicitacao.nome}!`,
+        });
+      } else if (result.amigo) {
+        setProfile((prev) => ({
+          ...prev,
+          amigos: [result.amigo, ...(prev?.amigos || [])],
+          amigosCount: result.amigosCount,
+        }));
+        setFriendFeedback({
+          type: "success",
+          text: `${result.amigo.nome} foi adicionado(a) aos seus amigos!`,
+        });
+      }
+      setFriendEmail("");
+    } catch (err) {
+      setFriendFeedback({
+        type: "error",
+        text: err.message || "Não foi possível enviar a solicitação.",
+      });
+    } finally {
+      setIsAddingFriend(false);
+    }
+  };
+
+  const handleAcceptRequest = async (solicitacao) => {
+    setFriendFeedback({ type: "", text: "" });
+    try {
+      const result = await acceptFriendRequest(solicitacao.id);
       setProfile((prev) => ({
         ...prev,
         amigos: [result.amigo, ...(prev?.amigos || [])],
         amigosCount: result.amigosCount,
+        solicitacoesRecebidas: (prev?.solicitacoesRecebidas || []).filter(
+          (s) => s.id !== solicitacao.id,
+        ),
       }));
-      setFriendEmail("");
       setFriendFeedback({
         type: "success",
-        text: `${result.amigo.nome} foi adicionado(a) aos seus amigos!`,
+        text: `Você e ${result.amigo.nome} agora são amigos!`,
       });
     } catch (err) {
       setFriendFeedback({
         type: "error",
-        text: err.message || "Não foi possível adicionar amigo.",
+        text: err.message || "Não foi possível aceitar a solicitação.",
       });
-    } finally {
-      setIsAddingFriend(false);
+    }
+  };
+
+  const handleDeclineRequest = async (solicitacaoId, type = "incoming") => {
+    setFriendFeedback({ type: "", text: "" });
+    try {
+      await declineFriendRequest(solicitacaoId);
+      setProfile((prev) => ({
+        ...prev,
+        solicitacoesRecebidas:
+          type === "incoming"
+            ? (prev?.solicitacoesRecebidas || []).filter(
+                (s) => s.id !== solicitacaoId,
+              )
+            : prev?.solicitacoesRecebidas || [],
+        solicitacoesEnviadas:
+          type === "sent"
+            ? (prev?.solicitacoesEnviadas || []).filter(
+                (s) => s.id !== solicitacaoId,
+              )
+            : prev?.solicitacoesEnviadas || [],
+      }));
+    } catch (err) {
+      setFriendFeedback({
+        type: "error",
+        text: err.message || "Não foi possível remover a solicitação.",
+      });
     }
   };
 
@@ -230,6 +316,81 @@ export function ProfileView({ currentUser, books = [], onBackToLibrary }) {
             >
               {friendFeedback.text}
             </p>
+          )}
+
+          {incomingRequests.length > 0 && (
+            <div
+              className="friend-requests-block"
+              aria-label="Solicitações de amizade recebidas"
+            >
+              <h4 className="friend-requests-title">
+                Solicitações recebidas ({incomingRequests.length})
+              </h4>
+              <ul className="friends-list">
+                {incomingRequests.map((req) => (
+                  <li key={req.id} className="friend-item">
+                    <div className="friend-item-info">
+                      <span className="friend-avatar" aria-hidden="true">
+                        {getInitials(req.nome)}
+                      </span>
+                      <div>
+                        <strong>{req.nome}</strong>
+                        <span>{req.email}</span>
+                      </div>
+                    </div>
+                    <div className="friend-request-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleAcceptRequest(req)}
+                      >
+                        Aceitar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => handleDeclineRequest(req.id, "incoming")}
+                      >
+                        Recusar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {sentRequests.length > 0 && (
+            <div
+              className="friend-requests-block"
+              aria-label="Solicitações de amizade enviadas"
+            >
+              <h4 className="friend-requests-title">
+                Solicitações enviadas ({sentRequests.length})
+              </h4>
+              <ul className="friends-list">
+                {sentRequests.map((req) => (
+                  <li key={req.id} className="friend-item">
+                    <div className="friend-item-info">
+                      <span className="friend-avatar" aria-hidden="true">
+                        {getInitials(req.nome)}
+                      </span>
+                      <div>
+                        <strong>{req.nome}</strong>
+                        <span>Pendente · {req.email}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleDeclineRequest(req.id, "sent")}
+                    >
+                      Cancelar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {friends.length === 0 ? (

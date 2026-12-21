@@ -77,10 +77,21 @@ describe('ProfileView', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('permite adicionar e remover um amigo atualizando a contagem', async () => {
+  it('envia solicitação de amizade, aceita solicitação recebida e remove amigo', async () => {
     const user = userEvent.setup();
+    profileApi.getProfile.mockResolvedValueOnce({
+      ...initialProfile,
+      solicitacoesRecebidas: [
+        { id: 99, remetente_id: 5, nome: 'Lucas Mendes', email: 'lucas@exemplo.com' },
+      ],
+      solicitacoesEnviadas: [],
+    });
     profileApi.addFriend.mockResolvedValueOnce({
-      amigo: { id: 4, nome: 'Pedro Lima', email: 'pedro@exemplo.com' },
+      status: 'pendente',
+      solicitacao: { id: 100, destinatario_id: 4, nome: 'Pedro Lima', email: 'pedro@exemplo.com' },
+    });
+    profileApi.acceptFriendRequest.mockResolvedValueOnce({
+      amigo: { id: 5, nome: 'Lucas Mendes', email: 'lucas@exemplo.com' },
       amigosCount: 3,
     });
     profileApi.removeFriend.mockResolvedValueOnce({
@@ -91,17 +102,30 @@ describe('ProfileView', () => {
     render(<ProfileView currentUser={mockUser} books={mockBooks} />);
     await screen.findByRole('heading', { name: 'Maria Silva' });
 
+    // Aceita solicitação recebida de Lucas Mendes
+    expect(await screen.findByText('Lucas Mendes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aceitar' }));
+    expect(screen.getByTestId('friends-count')).toHaveTextContent('3');
+    expect(
+      screen.getByText('Você e Lucas Mendes agora são amigos!'),
+    ).toBeInTheDocument();
+
+    // Envia nova solicitação para Pedro Lima (fica pendente, sem incrementar amigos ainda)
     await user.type(screen.getByLabelText('E-mail do amigo'), 'pedro@exemplo.com');
     await user.click(screen.getByRole('button', { name: 'Adicionar' }));
 
-    expect(await screen.findByText('Pedro Lima')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Solicitação de amizade enviada para Pedro Lima!'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Pedro Lima')).toBeInTheDocument();
     expect(screen.getByTestId('friends-count')).toHaveTextContent('3');
 
+    // Remove o amigo Lucas Mendes
     const removeButtons = screen.getAllByRole('button', { name: 'Remover' });
     await user.click(removeButtons[0]);
 
     await waitFor(() => {
-      expect(screen.queryByText('Pedro Lima')).not.toBeInTheDocument();
+      expect(screen.queryByText('Lucas Mendes')).not.toBeInTheDocument();
     });
     expect(screen.getByTestId('friends-count')).toHaveTextContent('2');
   });

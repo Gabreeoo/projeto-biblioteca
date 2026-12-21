@@ -90,7 +90,7 @@ describe('API Perfil, Amigos e Resenhas', () => {
     assert.deepEqual(body.resenhas, []);
   });
 
-  it('POST /api/usuarios/amigos adiciona amigo e valida erros comuns', async () => {
+  it('POST /api/usuarios/amigos envia solicitação de amizade que precisa ser aceita pelo destinatário', async () => {
     const selfRes = await fetch(`${baseUrl}/api/usuarios/amigos`, {
       method: 'POST',
       headers: {
@@ -121,9 +121,10 @@ describe('API Perfil, Amigos e Resenhas', () => {
     });
     assert.equal(addRes.status, 201);
     const added = await addRes.json();
-    assert.equal(added.amigo.nome, 'Bruno Amigo');
-    assert.equal(added.amigosCount, 1);
+    assert.equal(added.status, 'pendente');
+    assert.equal(added.solicitacao.nome, 'Bruno Amigo');
 
+    // Solicitação duplicada retorna 409
     const dupRes = await fetch(`${baseUrl}/api/usuarios/amigos`, {
       method: 'POST',
       headers: {
@@ -133,6 +134,28 @@ describe('API Perfil, Amigos e Resenhas', () => {
       body: JSON.stringify({ email: 'bruno@exemplo.com' }),
     });
     assert.equal(dupRes.status, 409);
+
+    // Bruno vê a solicitação recebida e ainda não são amigos
+    const brunoProfileRes = await fetch(`${baseUrl}/api/usuarios/perfil`, {
+      headers: { Authorization: `Bearer ${userBToken}` },
+    });
+    const brunoProfile = await brunoProfileRes.json();
+    assert.equal(brunoProfile.amigosCount, 0);
+    assert.equal(brunoProfile.solicitacoesRecebidas.length, 1);
+    assert.equal(brunoProfile.solicitacoesRecebidas[0].nome, 'Ana Leitora');
+
+    // Bruno aceita a solicitação: ambos viram amigos mútuos
+    const acceptRes = await fetch(
+      `${baseUrl}/api/usuarios/solicitacoes/${brunoProfile.solicitacoesRecebidas[0].id}/aceitar`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${userBToken}` },
+      },
+    );
+    assert.equal(acceptRes.status, 200);
+    const accepted = await acceptRes.json();
+    assert.equal(accepted.amigo.nome, 'Ana Leitora');
+    assert.equal(accepted.amigosCount, 1);
   });
 
   it('POST / PUT /api/resenhas cria e atualiza resenha de livro do usuário', async () => {
@@ -196,6 +219,125 @@ describe('API Perfil, Amigos e Resenhas', () => {
     assert.equal(body.amigos.length, 1);
     assert.equal(body.resenhas.length, 1);
     assert.equal(body.resenhas[0].titulo, 'Obra-prima absoluta');
+  });
+
+  it('GET /api/resenhas/feed retorna resenhas do usuário e de amigos adicionados, excluindo não-amigos', async () => {
+    const bookBRes = await fetch(`${baseUrl}/api/livros`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userBToken}`,
+      },
+      body: JSON.stringify({
+        titulo: 'Capitães da Areia',
+        autor: 'Jorge Amado',
+        genero: 'Romance',
+        nota: 5,
+      }),
+    });
+    const bookB = await bookBRes.json();
+
+    const reviewBRes = await fetch(`${baseUrl}/api/resenhas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userBToken}`,
+      },
+      body: JSON.stringify({
+        livroId: bookB.id,
+        titulo: 'Leitura emocionante',
+        conteudo: 'Personagens marcantes em Salvador.',
+        nota: 5,
+      }),
+    });
+    assert.equal(reviewBRes.status, 201);
+
+    const resC = await fetch(`${baseUrl}/api/usuarios`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nome: 'Carla Desconhecida',
+        email: 'carla@exemplo.com',
+        senha: 'password123',
+      }),
+    });
+    const userCToken = (await resC.json()).accessToken;
+
+    const bookCRes = await fetch(`${baseUrl}/api/livros`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userCToken}`,
+      },
+      body: JSON.stringify({
+        titulo: 'Livro Secreto',
+        autor: 'Autor C',
+        nota: 4,
+      }),
+    });
+    const bookC = await bookCRes.json();
+
+    await fetch(`${baseUrl}/api/resenhas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userCToken}`,
+      },
+      body: JSON.stringify({
+        livroId: bookC.id,
+        titulo: 'Não deve aparecer no feed da Ana',
+        conteudo: 'Resenha de quem não é amigo.',
+        nota: 4,
+      }),
+    });
+
+    const feedARes = await fetch(`${baseUrl}/api/resenhas/feed`, {
+      headers: { Authorization: `Bearer ${userAToken}` },
+    });
+    assert.equal(feedARes.status, 200);
+    const feedA = await feedARes.json();
+    assert.equal(feedA.length, 2);
+    const titlesA = feedA.map((item) => item.titulo);
+    assert.ok(titlesA.includes('Obra-prima absoluta'));
+    assert.ok(titlesA.includes('Leitura emocionante'));
+    assert.ok(!titlesA.includes('Não deve aparecer no feed da Ana'));
+    assert.ok(feedA.every((item) => typeof item.autor_nome === 'string' && item.autor_nome.length > 0));
+
+    // Como Bruno aceitou a solicitação de Ana, ambos veem as publicações um do outro
+    const feedBRes = await fetch(`${baseUrl}/api/resenhas/feed`, {
+      headers: { Authorization: `Bearer ${userBToken}` },
+    });
+    assert.equal(feedBRes.status, 200);
+    const feedB = await feedBRes.json();
+    assert.equal(feedB.length, 2);
+
+    const booksFeedARes = await fetch(`${baseUrl}/api/livros/feed`, {
+      headers: { Authorization: `Bearer ${userAToken}` },
+    });
+    assert.equal(booksFeedARes.status, 200);
+    const booksFeedA = await booksFeedARes.json();
+    const bookTitlesA = booksFeedA.map((item) => item.titulo);
+    assert.ok(bookTitlesA.includes('Grande Sertão: Veredas'));
+    assert.ok(bookTitlesA.includes('Capitães da Areia'));
+    assert.ok(!bookTitlesA.includes('Livro Secreto'));
+    assert.ok(
+      booksFeedA.every(
+        (item) =>
+          typeof item.usuario_nome === 'string' &&
+          item.usuario_nome.length > 0 &&
+          typeof item.nota === 'number',
+      ),
+    );
+
+    const booksFeedBRes = await fetch(`${baseUrl}/api/livros/feed`, {
+      headers: { Authorization: `Bearer ${userBToken}` },
+    });
+    assert.equal(booksFeedBRes.status, 200);
+    const booksFeedB = await booksFeedBRes.json();
+    const bookTitlesB = booksFeedB.map((item) => item.titulo);
+    assert.ok(bookTitlesB.includes('Grande Sertão: Veredas'));
+    assert.ok(bookTitlesB.includes('Capitães da Areia'));
+    assert.ok(!bookTitlesB.includes('Livro Secreto'));
   });
 
   it('DELETE /api/usuarios/amigos/:amigoId e DELETE /api/resenhas/:id removem registros', async () => {

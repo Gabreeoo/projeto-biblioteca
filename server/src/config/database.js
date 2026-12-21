@@ -135,6 +135,19 @@ export async function initDatabase() {
   `);
 
   await run(`
+    CREATE TABLE IF NOT EXISTS solicitacoes_amizade (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      remetente_id INTEGER NOT NULL,
+      destinatario_id INTEGER NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(remetente_id, destinatario_id),
+      CHECK (remetente_id != destinatario_id),
+      FOREIGN KEY (remetente_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      FOREIGN KEY (destinatario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+    )
+  `);
+
+  await run(`
     CREATE TABLE IF NOT EXISTS resenhas (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       usuario_id INTEGER NOT NULL,

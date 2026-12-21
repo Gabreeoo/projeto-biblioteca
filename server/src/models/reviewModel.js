@@ -2,9 +2,11 @@ import { all, get, run } from '../config/database.js';
 
 const REVIEW_SELECT = `
   SELECT r.id, r.usuario_id, r.livro_id, r.titulo, r.conteudo, r.nota, r.created_at, r.updated_at,
-         l.titulo AS livro_titulo, l.autor AS livro_autor, l.genero AS livro_genero, l.capa AS livro_capa
+         l.titulo AS livro_titulo, l.autor AS livro_autor, l.genero AS livro_genero, l.capa AS livro_capa,
+         u.nome AS autor_nome, u.email AS autor_email
   FROM resenhas r
   INNER JOIN livros l ON l.id = r.livro_id
+  INNER JOIN usuarios u ON u.id = r.usuario_id
 `;
 
 export const ReviewModel = {
@@ -12,6 +14,16 @@ export const ReviewModel = {
     return all(
       `${REVIEW_SELECT} WHERE r.usuario_id = ? ORDER BY r.updated_at DESC, r.id DESC`,
       [usuarioId],
+    );
+  },
+
+  findFeedByUser(usuarioId) {
+    return all(
+      `${REVIEW_SELECT}
+       WHERE r.usuario_id = ?
+          OR r.usuario_id IN (SELECT amigo_id FROM amizades WHERE usuario_id = ?)
+       ORDER BY r.updated_at DESC, r.id DESC`,
+      [usuarioId, usuarioId],
     );
   },
 

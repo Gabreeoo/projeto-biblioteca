@@ -7,6 +7,10 @@ export function getBooks() {
   return authorizedRequest(API_URL);
 }
 
+export function getFeedBooks() {
+  return authorizedRequest(`${API_URL}/feed`);
+}
+
 export function createBook(bookData) {
   return authorizedRequest(API_URL, {
     method: "POST",
