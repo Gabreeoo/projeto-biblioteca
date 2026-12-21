@@ -30,6 +30,16 @@ export const BookController = {
     }
   },
 
+  async feed(req, res) {
+    try {
+      const livros = await BookModel.findFeedByUser(req.user.id);
+      res.json(livros);
+    } catch (err) {
+      console.error('Erro ao carregar feed de livros:', err);
+      res.status(500).json({ error: 'Erro interno ao buscar feed.' });
+    }
+  },
+
   async getById(req, res) {
     try {
       const livro = await BookModel.findByIdAndUser(req.params.id, req.user.id);

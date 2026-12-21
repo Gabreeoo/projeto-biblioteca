@@ -7,6 +7,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', ReviewController.list);
+router.get('/feed', ReviewController.feed);
 router.post('/', ReviewController.create);
 router.put('/:id', ReviewController.update);
 router.delete('/:id', ReviewController.remove);

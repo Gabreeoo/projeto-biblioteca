@@ -10,15 +10,20 @@ export const ProfileController = {
         return res.status(404).json({ error: 'Usuário não encontrado.' });
       }
 
-      const [amigos, resenhas] = await Promise.all([
-        FriendModel.findAllByUser(req.user.id),
-        ReviewModel.findAllByUser(req.user.id),
-      ]);
+      const [amigos, solicitacoesRecebidas, solicitacoesEnviadas, resenhas] =
+        await Promise.all([
+          FriendModel.findAllByUser(req.user.id),
+          FriendModel.findIncomingRequests(req.user.id),
+          FriendModel.findSentRequests(req.user.id),
+          ReviewModel.findAllByUser(req.user.id),
+        ]);
 
       res.json({
         usuario,
         amigosCount: amigos.length,
         amigos,
+        solicitacoesRecebidas,
+        solicitacoesEnviadas,
         resenhas,
       });
     } catch (err) {
@@ -56,12 +61,88 @@ export const ProfileController = {
           .json({ error: 'Este usuário já está na sua lista de amigos.' });
       }
 
-      const amigo = await FriendModel.add(req.user.id, targetUser.id);
-      const amigosCount = await FriendModel.countByUser(req.user.id);
-      res.status(201).json({ amigo, amigosCount });
+      const existingSent = await FriendModel.findRequestBetween(
+        req.user.id,
+        targetUser.id,
+      );
+      if (existingSent) {
+        return res
+          .status(409)
+          .json({ error: 'Já existe uma solicitação pendente para este usuário.' });
+      }
+
+      const reverseRequest = await FriendModel.findRequestBetween(
+        targetUser.id,
+        req.user.id,
+      );
+      if (reverseRequest) {
+        const amigo = await FriendModel.addMutual(req.user.id, targetUser.id);
+        await FriendModel.removeRequest(reverseRequest.id);
+        const amigosCount = await FriendModel.countByUser(req.user.id);
+        return res.status(201).json({ amigo, amigosCount, autoAccepted: true });
+      }
+
+      const solicitacao = await FriendModel.createRequest(
+        req.user.id,
+        targetUser.id,
+      );
+      res.status(201).json({ solicitacao, status: 'pendente' });
     } catch (err) {
-      console.error('Erro ao adicionar amigo:', err);
-      res.status(500).json({ error: 'Erro interno ao adicionar amigo.' });
+      console.error('Erro ao enviar solicitação de amizade:', err);
+      res.status(500).json({ error: 'Erro interno ao enviar solicitação de amizade.' });
+    }
+  },
+
+  async acceptFriendRequest(req, res) {
+    const solicitacaoId = Number(req.params.solicitacaoId);
+    if (!Number.isInteger(solicitacaoId) || solicitacaoId <= 0) {
+      return res.status(400).json({ error: 'ID de solicitação inválido.' });
+    }
+
+    try {
+      const request = await FriendModel.findRequestById(solicitacaoId);
+      if (!request || request.destinatario_id !== req.user.id) {
+        return res
+          .status(404)
+          .json({ error: 'Solicitação de amizade não encontrada.' });
+      }
+
+      const amigo = await FriendModel.addMutual(
+        req.user.id,
+        request.remetente_id,
+      );
+      await FriendModel.removeRequest(request.id);
+      const amigosCount = await FriendModel.countByUser(req.user.id);
+      res.json({ amigo, amigosCount });
+    } catch (err) {
+      console.error('Erro ao aceitar solicitação de amizade:', err);
+      res.status(500).json({ error: 'Erro interno ao aceitar solicitação.' });
+    }
+  },
+
+  async removeFriendRequest(req, res) {
+    const solicitacaoId = Number(req.params.solicitacaoId);
+    if (!Number.isInteger(solicitacaoId) || solicitacaoId <= 0) {
+      return res.status(400).json({ error: 'ID de solicitação inválido.' });
+    }
+
+    try {
+      const request = await FriendModel.findRequestById(solicitacaoId);
+      if (
+        !request ||
+        (request.destinatario_id !== req.user.id &&
+          request.remetente_id !== req.user.id)
+      ) {
+        return res
+          .status(404)
+          .json({ error: 'Solicitação de amizade não encontrada.' });
+      }
+
+      await FriendModel.removeRequest(request.id);
+      res.json({ removed: true });
+    } catch (err) {
+      console.error('Erro ao remover solicitação de amizade:', err);
+      res.status(500).json({ error: 'Erro interno ao remover solicitação.' });
     }
   },
 

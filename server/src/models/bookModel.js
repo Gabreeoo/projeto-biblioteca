@@ -7,6 +7,18 @@ export const BookModel = {
     ]);
   },
 
+  findFeedByUser(usuarioId) {
+    return all(
+      `SELECT l.*, u.nome AS usuario_nome, u.email AS usuario_email
+       FROM livros l
+       INNER JOIN usuarios u ON u.id = l.usuario_id
+       WHERE l.usuario_id = ?
+          OR l.usuario_id IN (SELECT amigo_id FROM amizades WHERE usuario_id = ?)
+       ORDER BY l.id DESC`,
+      [usuarioId, usuarioId],
+    );
+  },
+
   findByIdAndUser(id, usuarioId) {
     return get('SELECT * FROM livros WHERE id = ? AND usuario_id = ?', [
       id,

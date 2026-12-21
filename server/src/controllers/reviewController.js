@@ -33,6 +33,16 @@ export const ReviewController = {
     }
   },
 
+  async feed(req, res) {
+    try {
+      const resenhas = await ReviewModel.findFeedByUser(req.user.id);
+      res.json(resenhas);
+    } catch (err) {
+      console.error('Erro ao carregar feed de resenhas:', err);
+      res.status(500).json({ error: 'Erro interno ao buscar feed de resenhas.' });
+    }
+  },
+
   async create(req, res) {
     const { data, error } = parseReviewPayload(req.body, { requireBook: true });
     if (error) {

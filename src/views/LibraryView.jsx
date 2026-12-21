@@ -17,6 +17,7 @@ import { BookDetailModal } from "../components/BookDetailModal";
 import { ConfirmDeleteModal } from "../components/ConfirmDeleteModal";
 import { LoginModal } from "../components/LoginModal";
 import { RegisterModal } from "../components/RegisterModal";
+import { FeedView } from "./FeedView";
 import { ProfileView } from "./ProfileView";
 
 const THEME_STORAGE_KEY = "biblioteca_theme";
@@ -32,7 +33,7 @@ function getInitialDarkMode() {
   return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
 }
 
-export function LibraryView() {
+export function LibraryView({ initialPage = "library" }) {
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,7 +49,8 @@ export function LibraryView() {
   const [currentUser, setCurrentUser] = useState(null);
   const [registerSuccess, setRegisterSuccess] = useState("");
   const [isDarkMode, setIsDarkMode] = useState(getInitialDarkMode);
-  const [activePage, setActivePage] = useState("library");
+  const [activePage, setActivePage] = useState(initialPage);
+  const [feedRefreshKey, setFeedRefreshKey] = useState(0);
 
   useEffect(() => {
     const theme = isDarkMode ? "dark" : "light";
@@ -162,6 +164,7 @@ export function LibraryView() {
       }
       setIsFormOpen(false);
       setEditingBook(null);
+      setFeedRefreshKey((k) => k + 1);
     } catch (err) {
       setError(err.message || "Erro ao salvar o livro.");
     }
@@ -181,6 +184,7 @@ export function LibraryView() {
         setSelectedBook(null);
       }
       setBookToDelete(null);
+      setFeedRefreshKey((k) => k + 1);
     } catch (err) {
       setError(err.message || "Erro ao excluir o livro.");
     } finally {
@@ -214,7 +218,7 @@ export function LibraryView() {
     setEditingBook(null);
     setRegisterSuccess("");
     setError("");
-    setActivePage("library");
+    setActivePage(initialPage);
   };
 
   return (
@@ -251,17 +255,35 @@ export function LibraryView() {
                 <button
                   type="button"
                   className={
+                    activePage === "feed"
+                      ? "btn btn-primary"
+                      : "btn btn-secondary"
+                  }
+                  onClick={() => setActivePage("feed")}
+                >
+                  Feed
+                </button>
+                <button
+                  type="button"
+                  className={
+                    activePage === "library"
+                      ? "btn btn-primary"
+                      : "btn btn-secondary"
+                  }
+                  onClick={() => setActivePage("library")}
+                >
+                  Minha Estante
+                </button>
+                <button
+                  type="button"
+                  className={
                     activePage === "profile"
                       ? "btn btn-primary"
                       : "btn btn-secondary"
                   }
-                  onClick={() =>
-                    setActivePage((prev) =>
-                      prev === "profile" ? "library" : "profile",
-                    )
-                  }
+                  onClick={() => setActivePage("profile")}
                 >
-                  {activePage === "profile" ? "Minha Estante" : "Meu Perfil"}
+                  Meu Perfil
                 </button>
                 <button
                   type="button"
@@ -309,6 +331,46 @@ export function LibraryView() {
             books={books}
             onBackToLibrary={() => setActivePage("library")}
           />
+        ) : currentUser && activePage === "feed" ? (
+          <FeedView
+            currentUser={currentUser}
+            feedRefreshKey={feedRefreshKey}
+            onCreateBook={handleOpenCreate}
+            onEditBook={handleOpenEdit}
+            onDeleteBook={handleRequestDeleteBook}
+            onOpenProfile={() => setActivePage("profile")}
+            onOpenLibrary={() => setActivePage("library")}
+          />
+        ) : !currentUser && activePage === "feed" && !loading ? (
+          <div className="empty-state">
+            <p className="empty-icon" aria-hidden="true">
+              📚
+            </p>
+            <h2>Entre na sua conta para ver o feed de reviews</h2>
+            <p>
+              Acompanhe as publicações dos seus amigos adicionados e compartilhe
+              suas próprias reviews literárias.
+            </p>
+            <div
+              className="header-actions"
+              style={{ justifyContent: "center" }}
+            >
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setIsLoginOpen(true)}
+              >
+                Entrar
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setIsRegisterOpen(true)}
+              >
+                Criar Conta
+              </button>
+            </div>
+          </div>
         ) : (
           <>
             <section className="toolbar" aria-label="Filtros e estatísticas">
